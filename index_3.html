@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nb Games</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+  :root{
+    --bg: #08090c;
+    --surface: #121319;
+    --surface-hover: #191b23;
+    --border: #24262f;
+    --border-hover: #3a3d4d;
+    --text: #eceef2;
+    --text-dim: #888c99;
+    --accent: #7fffb0;
+    --accent-dim: #4a8a68;
+    --accent-2: #6e8bff;
+  }
+
+  *{ box-sizing:border-box; }
+
+  html,body{
+    margin:0; padding:0; min-height:100%;
+    background:var(--bg);
+    color:var(--text);
+    font-family:'Inter', sans-serif;
+  }
+
+  body{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    min-height:100vh;
+    padding:56px 18px 60px;
+    position:relative;
+  }
+
+  body::before{
+    content:"";
+    position:fixed; inset:0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+    background-size: 42px 42px;
+    mask-image: radial-gradient(ellipse 70% 55% at 50% 0%, black 20%, transparent 75%);
+    pointer-events:none;
+    z-index:0;
+  }
+  body::after{
+    content:"";
+    position:fixed; inset:0;
+    background: radial-gradient(ellipse 60% 40% at 50% -5%, rgba(127,255,176,0.08), transparent 70%);
+    pointer-events:none;
+    z-index:0;
+  }
+
+  header{
+    text-align:center;
+    margin-bottom:8px;
+    position:relative;
+    z-index:1;
+  }
+
+  .masthead{
+    font-family:'Anton', sans-serif;
+    font-weight:400;
+    font-size:clamp(2.6rem, 9vw, 4.6rem);
+    letter-spacing:0.01em;
+    text-transform:uppercase;
+    font-style:italic;
+    transform:skewX(-6deg);
+    color:var(--text);
+    line-height:0.98;
+    display:inline-block;
+  }
+  .masthead .dim{ color:var(--text-dim); }
+
+  .divider{
+    width:100%;
+    max-width:920px;
+    height:1px;
+    background:var(--border);
+    margin:44px 0 32px;
+    position:relative;
+    z-index:1;
+  }
+
+  #games{
+    width:100%;
+    max-width:920px;
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+    position:relative;
+    z-index:1;
+  }
+
+  .game-card{
+    display:flex;
+    align-items:stretch;
+    gap:0;
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:14px;
+    text-decoration:none;
+    color:inherit;
+    overflow:hidden;
+    transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+    position:relative;
+  }
+  .game-card::before{
+    content:"";
+    position:absolute;
+    left:0; top:0; bottom:0;
+    width:3px;
+    background:var(--accent);
+    opacity:0;
+    transition:opacity 0.18s ease;
+  }
+  .game-card:hover{
+    transform:translateY(-2px);
+    background:var(--surface-hover);
+    border-color:var(--border-hover);
+    box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+  }
+  .game-card:hover::before{ opacity:1; }
+
+  .game-card .index-num{
+    flex-shrink:0;
+    width:88px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-family:'JetBrains Mono', monospace;
+    font-size:1.5rem;
+    font-weight:600;
+    color:var(--text-dim);
+    border-right:1px solid var(--border);
+    transition: color 0.18s ease;
+  }
+  .game-card:hover .index-num{ color:var(--accent); }
+  .game-card.featured .index-num{ color:var(--accent); }
+
+  .game-card .body{
+    flex:1;
+    padding:22px 26px;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    gap:6px;
+    min-width:0;
+  }
+
+  .game-card .eyebrow{
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.62rem;
+    letter-spacing:0.2em;
+    text-transform:uppercase;
+    color:var(--accent-2);
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .badge{
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.58rem;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    color:var(--bg);
+    background:var(--accent);
+    padding:2px 7px;
+    border-radius:4px;
+    font-weight:600;
+  }
+
+  .game-card h2{
+    font-family:'Anton', sans-serif;
+    font-weight:400;
+    font-size:1.5rem;
+    margin:2px 0 0;
+    color:var(--text);
+    letter-spacing:0.01em;
+    text-transform:uppercase;
+    font-style:italic;
+    transform:skewX(-6deg);
+    display:inline-block;
+  }
+
+  .game-card p{
+    font-size:0.84rem;
+    color:var(--text-dim);
+    margin:4px 0 0;
+    line-height:1.55;
+    max-width:540px;
+  }
+
+  .game-card .arrow{
+    flex-shrink:0;
+    display:flex;
+    align-items:center;
+    padding:0 26px;
+    color:var(--text-dim);
+    transition: color 0.18s ease, transform 0.18s ease;
+  }
+  .game-card:hover .arrow{ color:var(--accent); transform:translateX(3px); }
+  .game-card .arrow svg{ width:18px; height:18px; }
+
+  .game-card.disabled{
+    opacity:0.4;
+    pointer-events:none;
+  }
+  .game-card.disabled .index-num{ color:var(--text-dim); }
+
+  @media (max-width:560px){
+    .game-card{ flex-direction:column; border-radius:12px; }
+    .game-card::before{ width:100%; height:3px; top:0; left:0; right:0; bottom:auto; }
+    .game-card .index-num{
+      width:100%; height:40px;
+      border-right:none;
+      border-bottom:1px solid var(--border);
+    }
+    .game-card .arrow{ display:none; }
+  }
+
+  footer{
+    margin-top:56px;
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.62rem;
+    letter-spacing:0.15em;
+    text-transform:uppercase;
+    color:var(--text-dim);
+    opacity:0.6;
+    position:relative;
+    z-index:1;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="masthead">Nb <span class="dim">Games</span></div>
+</header>
+
+<div class="divider"></div>
+
+<div id="games">
+
+  <a class="game-card featured" href="pool8ball.html">
+    <div class="index-num">01</div>
+    <div class="body">
+      <div class="eyebrow">Featured <span class="badge">New</span></div>
+      <h2>Pool Vs AI</h2>
+      <p>Full physics, real 8-ball rules, and an AI opponent that actually lines up its shots. Break, run your group, sink the black clean.</p>
+    </div>
+    <div class="arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+  </a>
+
+  <a class="game-card" href="wordle.html">
+    <div class="index-num">02</div>
+    <div class="body">
+      <div class="eyebrow">Word Game</div>
+      <h2>Wordle</h2>
+      <p>A five-letter word, six guesses, a clean typographic board. Classic word-guessing rules with a timer to track your best runs.</p>
+    </div>
+    <div class="arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+  </a>
+
+  <a class="game-card" href="pong.html">
+    <div class="index-num">03</div>
+    <div class="body">
+      <div class="eyebrow">Arcade Classic</div>
+      <h2>Pong</h2>
+      <p>The original. Drag, click, or use the arrow keys to return the ball, pick a CPU difficulty, and race to seven points.</p>
+    </div>
+    <div class="arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+  </a>
+
+  <a class="game-card" href="shooter.html">
+    <div class="index-num">04</div>
+    <div class="body">
+      <div class="eyebrow">Arcade Shooter</div>
+      <h2>Star Strike</h2>
+      <p>Wave-based top-down shooter. Move and fire to clear each formation before it reaches you — difficulty climbs with every wave.</p>
+    </div>
+    <div class="arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+  </a>
+
+  <a class="game-card" href="roulette.html">
+    <div class="index-num">05</div>
+    <div class="body">
+      <div class="eyebrow">Casino</div>
+      <h2>Roulette</h2>
+      <p>A full European wheel with numbers, colors, and outside bets. Place your chips, spin, and watch the ball settle.</p>
+    </div>
+    <div class="arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+  </a>
+
+  <div class="game-card disabled">
+    <div class="index-num">06</div>
+    <div class="body">
+      <div class="eyebrow">Reserved</div>
+      <h2>More on the way</h2>
+      <p>Send over a game and it'll show up here.</p>
+    </div>
+    <div class="arrow"></div>
+  </div>
+
+</div>
+
+<footer>Nb Games — a private collection of small games</footer>
+
+</body>
+</html>

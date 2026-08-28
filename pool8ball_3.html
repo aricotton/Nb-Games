@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pool Vs AI — Nb Games</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+  :root{
+    --mahogany-dark: #08090c;
+    --brass: #7fffb0;
+    --cream: #eceef2;
+    --chalk: #888c99;
+    --win: #7fffb0;
+    --lose: #ff6e6e;
+    --surface: #121319;
+    --border: #24262f;
+  }
+
+  *{ box-sizing:border-box; }
+
+  html,body{
+    margin:0; padding:0; height:100%;
+    background: var(--mahogany-dark);
+    color:var(--cream);
+    font-family:'Inter', sans-serif;
+    overflow-x:hidden;
+  }
+
+  body{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    min-height:100vh;
+    padding:18px 12px 30px;
+    position:relative;
+  }
+
+  body::before{
+    content:"";
+    position:fixed; inset:0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+    background-size: 42px 42px;
+    mask-image: radial-gradient(ellipse 70% 55% at 50% 0%, black 20%, transparent 75%);
+    pointer-events:none;
+    z-index:0;
+  }
+
+  header{ text-align:center; margin-bottom:10px; position:relative; z-index:1; }
+  .masthead{
+    font-family:'Anton', sans-serif;
+    font-weight:400;
+    font-size:clamp(1.8rem, 6vw, 2.6rem);
+    color:var(--cream);
+    letter-spacing:0.02em;
+    text-transform:uppercase;
+    font-style:italic;
+    transform:skewX(-6deg);
+    display:inline-block;
+  }
+  .kicker{
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.6rem;
+    letter-spacing:0.3em;
+    text-transform:uppercase;
+    color:var(--brass);
+    margin-top:4px;
+  }
+  #backlink{
+    position:relative; z-index:1;
+    display:inline-block;
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.65rem;
+    letter-spacing:0.15em;
+    text-transform:uppercase;
+    color:var(--chalk);
+    text-decoration:none;
+    border:1px solid var(--border);
+    padding:6px 12px;
+    border-radius:6px;
+    margin-bottom:14px;
+    transition: color 0.15s, border-color 0.15s;
+  }
+  #backlink:hover{ color:var(--brass); border-color:var(--brass); }
+
+  #turnBar{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:18px;
+    margin:12px 0 8px;
+    flex-wrap:wrap;
+  }
+
+  .turnCard{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    padding:8px 14px;
+    border:1px solid var(--border);
+    background:var(--surface);
+    border-radius:8px;
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.68rem;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    transition: all 0.2s ease;
+    position:relative;
+    z-index:1;
+  }
+  .turnCard.active{
+    border-color:var(--brass);
+    background:rgba(127,255,176,0.08);
+    box-shadow: 0 0 0 1px rgba(127,255,176,0.15) inset;
+  }
+  .groupDots{ display:flex; gap:3px; }
+  .dot{
+    width:11px; height:11px;
+    border-radius:50%;
+    background:#555;
+    border:1px solid rgba(255,255,255,0.15);
+  }
+  .dot.stripe{
+    background: linear-gradient(180deg, #f5f0e6 30%, var(--dotcolor,#888) 30%, var(--dotcolor,#888) 70%, #f5f0e6 70%);
+  }
+  .dot.potted{ opacity:0.2; }
+
+  #tableWrap{ position:relative; margin-top:4px; }
+
+  canvas{
+    display:block;
+    border-radius:6px;
+    box-shadow: 0 18px 40px rgba(0,0,0,0.55), inset 0 0 0 1px rgba(0,0,0,0.3);
+    touch-action:none;
+  }
+  canvas.aiming{ cursor:crosshair; }
+  canvas.place-cue{ cursor: cell; }
+  canvas.locked{ cursor: default; }
+
+  #overlayMsg{
+    position:absolute;
+    inset:0;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    pointer-events:none;
+  }
+  #overlayMsg .bubble{
+    background:rgba(10,6,3,0.85);
+    border:1px solid var(--brass);
+    padding:10px 20px;
+    font-size:0.85rem;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    color:var(--cream);
+    opacity:0;
+    transition:opacity 0.25s ease;
+  }
+  #overlayMsg .bubble.show{ opacity:1; }
+
+  #hud{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    width:100%;
+    max-width:820px;
+    margin-top:14px;
+    position:relative;
+    z-index:1;
+    gap:14px;
+    flex-wrap:wrap;
+  }
+
+  #status{
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.72rem;
+    letter-spacing:0.03em;
+    color:var(--cream);
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:8px;
+    padding:8px 14px;
+    min-width:240px;
+    text-align:center;
+    flex:1;
+    position:relative;
+    z-index:1;
+  }
+
+  #powerWrap{
+    display:flex; align-items:center; gap:8px;
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.6rem; letter-spacing:0.15em; text-transform:uppercase; color:var(--chalk);
+    position:relative; z-index:1;
+  }
+  #powerBar{
+    width:110px; height:8px;
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:4px;
+    position:relative; overflow:hidden;
+  }
+  #powerFill{
+    height:100%; width:0%;
+    background: linear-gradient(90deg, #147a54, var(--brass));
+    transition: width 0.05s linear;
+  }
+
+  .stamp-btn{
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.62rem;
+    letter-spacing:0.15em;
+    text-transform:uppercase;
+    background:var(--surface);
+    color:var(--brass);
+    border:1px solid var(--border);
+    border-radius:6px;
+    padding:8px 16px;
+    cursor:pointer;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+  }
+  .stamp-btn:hover{ background:var(--brass); color:var(--mahogany-dark); border-color:var(--brass); }
+
+  #instructions{
+    max-width:560px;
+    text-align:center;
+    font-size:0.7rem;
+    line-height:1.6;
+    color:var(--chalk);
+    margin-top:16px;
+  }
+
+  #endModal{
+    position:fixed; inset:0;
+    background:rgba(8,9,12,0.85);
+    display:none;
+    align-items:center;
+    justify-content:center;
+    z-index:20;
+  }
+  #endModal.show{ display:flex; }
+  .endCard{
+    background: var(--surface);
+    border:1px solid var(--border);
+    border-radius:14px;
+    padding:34px 40px;
+    text-align:center;
+    max-width:340px;
+  }
+  .endCard h2{
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:700;
+    font-size:1.7rem;
+    margin:0 0 8px;
+    letter-spacing:-0.01em;
+  }
+  .endCard p{ color:var(--chalk); font-size:0.8rem; margin:0 0 20px; line-height:1.5; }
+  .endCard.win h2{ color:var(--win); }
+  .endCard.lose h2{ color:var(--lose); }
+
+  @media (max-width: 700px){
+    #hud{ justify-content:center; }
+  }
+</style>
+</head>
+<body>
+
+<a id="backlink" href="index.html">&larr; Nb Games</a>
+<header>
+  <div class="kicker">Table One</div>
+  <div class="masthead">Pool Vs AI</div>
+</header>
+
+<div id="turnBar">
+  <div class="turnCard" id="playerCard">
+    <span>You</span>
+    <span id="playerGroupLabel">— open —</span>
+    <div class="groupDots" id="playerDots"></div>
+  </div>
+  <div class="turnCard" id="aiCard">
+    <span>AI</span>
+    <span id="aiGroupLabel">— open —</span>
+    <div class="groupDots" id="aiDots"></div>
+  </div>
+</div>
+
+<div id="tableWrap">
+  <canvas id="table" width="800" height="420"></canvas>
+  <div id="overlayMsg"><div class="bubble" id="bubble"></div></div>
+</div>
+
+<div id="hud">
+  <div id="status">Break the rack — drag back from the cue ball</div>
+  <div id="powerWrap">
+    POWER
+    <div id="powerBar"><div id="powerFill"></div></div>
+  </div>
+  <button class="stamp-btn" id="resetBtn">Re-rack</button>
+</div>
+
+<div id="instructions">
+  Drag back from the cue ball to aim, release to shoot — the farther you drag, the harder the hit. Pot your group (solids or stripes, decided by your first legal pot) before potting the 8-ball. Scratch or hit the wrong ball first and your opponent gets ball-in-hand — click anywhere on the felt to place it.
+</div>
+
+<div id="endModal">
+  <div class="endCard" id="endCard">
+    <h2 id="endTitle">You win</h2>
+    <p id="endText">You cleared your group and sank the 8-ball clean.</p>
+    <button class="stamp-btn" id="playAgainBtn">Play Again</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  const canvas = document.getElementById('table');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const CUSHION = 26;
+  const POCKET_R = 16;
+  const BALL_R = 10;
+  const FRICTION = 0.988;
+  const MIN_SPEED = 0.04;
+  const MAX_DRAG = 140;
+
+  const statusEl = document.getElementById('status');
+  const powerFillEl = document.getElementById('powerFill');
+  const resetBtn = document.getElementById('resetBtn');
+  const bubbleEl = document.getElementById('bubble');
+  const playerCard = document.getElementById('playerCard');
+  const aiCard = document.getElementById('aiCard');
+  const playerGroupLabel = document.getElementById('playerGroupLabel');
+  const aiGroupLabel = document.getElementById('aiGroupLabel');
+  const playerDots = document.getElementById('playerDots');
+  const aiDots = document.getElementById('aiDots');
+  const endModal = document.getElementById('endModal');
+  const endCard = document.getElementById('endCard');
+  const endTitle = document.getElementById('endTitle');
+  const endText = document.getElementById('endText');
+  const playAgainBtn = document.getElementById('playAgainBtn');
+
+  const pockets = [
+    {x: CUSHION, y: CUSHION},
+    {x: W/2, y: CUSHION - 4},
+    {x: W - CUSHION, y: CUSHION},
+    {x: CUSHION, y: H - CUSHION},
+    {x: W/2, y: H - CUSHION + 4},
+    {x: W - CUSHION, y: H - CUSHION},
+  ];
+
+  const BALL_COLORS = {
+    1:'#e0b23c', 2:'#2d5fb0', 3:'#c0392b', 4:'#6c3f9e', 5:'#e07b1f', 6:'#1f7a4d', 7:'#7a2e2e',
+    8:'#161616',
+    9:'#e0b23c', 10:'#2d5fb0', 11:'#c0392b', 12:'#6c3f9e', 13:'#e07b1f', 14:'#1f7a4d', 15:'#7a2e2e'
+  };
+  const STRIPED = new Set([9,10,11,12,13,14,15]);
+  function groupOf(id){
+    if(id === 8) return 'eight';
+    return STRIPED.has(id) ? 'stripe' : 'solid';
+  }
+
+  let balls = [];
+  let cueBall = null;
+
+  // --- game state ---
+  let phase = 'aiming';      // aiming | shot | ball-in-hand-player | ball-in-hand-ai | ai-thinking | game-over
+  let currentPlayer = 'player'; // player | ai
+  let playerGroup = null;    // 'solid' | 'stripe' | null(open)
+  let aiGroup = null;
+  let tableOpen = true;
+  let firstContact = null;
+  let pottedThisShot = [];
+  let aiming = false;
+  let dragStart = null, dragCurrent = null;
+
+  function makeBall(id, x, y, isCue){
+    return { id, x, y, vx:0, vy:0, isCue: !!isCue, potted:false, r: BALL_R };
+  }
+
+  function rack(){
+    balls = [];
+    cueBall = makeBall('cue', W*0.22, H/2, true);
+    balls.push(cueBall);
+
+    const startX = W*0.72;
+    const startY = H/2;
+    const spacing = BALL_R*2 + 0.6;
+    const order = [1,9,2,3,8,10,11,4,12,5,13,6,14,7,15];
+    let idx = 0;
+    const rows = [1,2,3,4,5];
+    let rowX = startX;
+    for(let row=0; row<rows.length; row++){
+      const count = rows[row];
+      const colY = startY - (count-1)*spacing/2;
+      for(let i=0;i<count;i++){
+        const num = order[idx++];
+        balls.push(makeBall(num, rowX, colY + i*spacing, false));
+      }
+      rowX += spacing * Math.sin(Math.PI/3);
+    }
+
+    phase = 'aiming';
+    currentPlayer = 'player';
+    playerGroup = null;
+    aiGroup = null;
+    tableOpen = true;
+    firstContact = null;
+    pottedThisShot = [];
+    aiming = false;
+    endModal.classList.remove('show');
+    updateStatus("Break the rack — drag back from the cue ball");
+    updateGroupUI();
+    updateCanvasCursor();
+  }
+
+  function updateStatus(msg){ statusEl.textContent = msg; }
+
+  function showBubble(msg, ms){
+    bubbleEl.textContent = msg;
+    bubbleEl.classList.add('show');
+    if(ms){
+      setTimeout(()=> bubbleEl.classList.remove('show'), ms);
+    }
+  }
+  function hideBubble(){ bubbleEl.classList.remove('show'); }
+
+  function remainingOfGroup(group){
+    return balls.filter(b => !b.isCue && !b.potted && groupOf(b.id) === group);
+  }
+
+  function updateGroupUI(){
+    playerGroupLabel.textContent = playerGroup ? (playerGroup === 'solid' ? 'Solids' : 'Stripes') : '— open —';
+    aiGroupLabel.textContent = aiGroup ? (aiGroup === 'solid' ? 'Solids' : 'Stripes') : '— open —';
+    playerCard.classList.toggle('active', currentPlayer === 'player');
+    aiCard.classList.toggle('active', currentPlayer === 'ai');
+
+    function renderDots(container, group){
+      container.innerHTML = '';
+      if(!group) return;
+      const ids = group === 'solid' ? [1,2,3,4,5,6,7] : [9,10,11,12,13,14,15];
+      ids.forEach(id=>{
+        const d = document.createElement('div');
+        const b = balls.find(x=>x.id===id);
+        const isPotted = b ? b.potted : false;
+        d.className = 'dot' + (group==='stripe' ? ' stripe' : '') + (isPotted ? ' potted' : '');
+        d.style.setProperty('--dotcolor', BALL_COLORS[id]);
+        if(group==='solid') d.style.background = BALL_COLORS[id];
+        container.appendChild(d);
+      });
+    }
+    renderDots(playerDots, playerGroup);
+    renderDots(aiDots, aiGroup);
+  }
+
+  function updateCanvasCursor(){
+    canvas.classList.remove('aiming','place-cue','locked');
+    if(phase === 'aiming' && currentPlayer === 'player') canvas.classList.add('aiming');
+    else if(phase === 'ball-in-hand-player') canvas.classList.add('place-cue');
+    else canvas.classList.add('locked');
+  }
+
+  function anyMoving(){
+    return balls.some(b => !b.potted && (Math.abs(b.vx) > MIN_SPEED || Math.abs(b.vy) > MIN_SPEED));
+  }
+
+  // ---------------- physics ----------------
+  function step(){
+    for(const b of balls){
+      if(b.potted) continue;
+      b.x += b.vx;
+      b.y += b.vy;
+      b.vx *= FRICTION;
+      b.vy *= FRICTION;
+      if(Math.abs(b.vx) < MIN_SPEED) b.vx = 0;
+      if(Math.abs(b.vy) < MIN_SPEED) b.vy = 0;
+
+      if(b.x - b.r < CUSHION){ b.x = CUSHION + b.r; b.vx *= -0.86; }
+      if(b.x + b.r > W - CUSHION){ b.x = W - CUSHION - b.r; b.vx *= -0.86; }
+      if(b.y - b.r < CUSHION){ b.y = CUSHION + b.r; b.vy *= -0.86; }
+      if(b.y + b.r > H - CUSHION){ b.y = H - CUSHION - b.r; b.vy *= -0.86; }
+
+      for(const p of pockets){
+        const dx = b.x - p.x, dy = b.y - p.y;
+        if(Math.sqrt(dx*dx+dy*dy) < POCKET_R){
+          pot(b);
+          break;
+        }
+      }
+    }
+
+    for(let i=0;i<balls.length;i++){
+      for(let j=i+1;j<balls.length;j++){
+        const a = balls[i], b = balls[j];
+        if(a.potted || b.potted) continue;
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const dist = Math.sqrt(dx*dx+dy*dy);
+        const minDist = a.r + b.r;
+        if(dist < minDist && dist > 0){
+          if((a.isCue || b.isCue) && phase === 'shot' && firstContact === null){
+            const other = a.isCue ? b : a;
+            firstContact = other.id;
+          }
+          const nx = dx/dist, ny = dy/dist;
+          const overlap = (minDist - dist)/2;
+          a.x -= nx*overlap; a.y -= ny*overlap;
+          b.x += nx*overlap; b.y += ny*overlap;
+
+          const relVx = b.vx - a.vx, relVy = b.vy - a.vy;
+          const relSpeed = relVx*nx + relVy*ny;
+          if(relSpeed < 0){
+            a.vx += nx*relSpeed; a.vy += ny*relSpeed;
+            b.vx -= nx*relSpeed; b.vy -= ny*relSpeed;
+          }
+        }
+      }
+    }
+
+    if(phase === 'shot' && !anyMoving()){
+      resolveShot();
+    }
+  }
+
+  function pot(b){
+    if(b.potted) return;
+    b.potted = true;
+    b.vx = 0; b.vy = 0;
+    pottedThisShot.push(b.id);
+  }
+
+  // ---------------- shot resolution ----------------
+  function resolveShot(){
+    const shooter = currentPlayer;
+    const shooterGroup = shooter === 'player' ? playerGroup : aiGroup;
+    const cueScratched = pottedThisShot.includes('cue');
+    const potted8 = pottedThisShot.includes(8);
+    const pottedObjectBalls = pottedThisShot.filter(id => id !== 'cue');
+
+    // determine group assignment if table was open
+    if(tableOpen && pottedObjectBalls.length > 0 && !potted8){
+      const groupsHit = new Set(pottedObjectBalls.map(id => groupOf(id)));
+      if(groupsHit.size === 1){
+        const g = [...groupsHit][0];
+        if(shooter === 'player'){ playerGroup = g; aiGroup = (g === 'solid') ? 'stripe' : 'solid'; }
+        else { aiGroup = g; playerGroup = (g === 'solid') ? 'stripe' : 'solid'; }
+        tableOpen = false;
+      }
+      // if both groups hit in one shot, table stays open
+    }
+
+    const curShooterGroup = shooter === 'player' ? playerGroup : aiGroup;
+
+    // --- win/loss on 8-ball ---
+    if(potted8){
+      const groupCleared = curShooterGroup ? remainingOfGroup(curShooterGroup).length === 0 : false;
+      if(!groupCleared || cueScratched){
+        endGame(shooter === 'player' ? 'ai' : 'player', shooter === 'player'
+          ? "You potted the 8-ball early or scratched. That's a loss."
+          : "The AI fouled on the 8-ball. You win!");
+        return;
+      } else {
+        endGame(shooter, shooter === 'player'
+          ? "You cleared your group and sank the 8-ball clean."
+          : "The AI ran the table and sank the 8-ball.");
+        return;
+      }
+    }
+
+    // --- foul detection ---
+    let foul = false;
+    let foulReason = '';
+    if(firstContact === null){
+      foul = true; foulReason = 'no ball contacted';
+    } else if(!tableOpen && curShooterGroup && groupOf(firstContact) !== curShooterGroup){
+      foul = true; foulReason = 'hit the wrong group first';
+    }
+    if(cueScratched){
+      foul = true; foulReason = foulReason || 'scratched the cue ball';
+    }
+
+    // does shooter get to go again? (potted own-group ball, no foul)
+    const pottedOwn = curShooterGroup
+      ? pottedObjectBalls.some(id => groupOf(id) === curShooterGroup)
+      : pottedObjectBalls.length > 0; // table still open: any pot keeps you going
+
+    updateGroupUI();
+
+    firstContact = null;
+    pottedThisShot = [];
+
+    if(foul){
+      const nextPlayer = shooter === 'player' ? 'ai' : 'player';
+      currentPlayer = nextPlayer;
+      if(nextPlayer === 'player'){
+        phase = 'ball-in-hand-player';
+        updateStatus("Foul (" + foulReason + ") — you have ball in hand. Click the felt to place the cue ball.");
+        showBubble("Foul — ball in hand", 1400);
+      } else {
+        phase = 'ball-in-hand-ai';
+        updateStatus("You fouled (" + foulReason + ") — AI gets ball in hand.");
+        showBubble("Foul", 1200);
+        setTimeout(aiPlaceBallInHand, 900);
+      }
+      updateCanvasCursor();
+      return;
+    }
+
+    if(pottedOwn){
+      // shooter continues
+      currentPlayer = shooter;
+      phase = 'aiming';
+      if(shooter === 'player'){
+        updateStatus("Nice shot — you're still up.");
+        updateCanvasCursor();
+      } else {
+        updateStatus("AI potted a ball — shooting again.");
+        updateCanvasCursor();
+        setTimeout(aiTakeTurn, 900);
+      }
+    } else {
+      currentPlayer = shooter === 'player' ? 'ai' : 'player';
+      phase = 'aiming';
+      if(currentPlayer === 'player'){
+        updateStatus("Your turn — drag back from the cue ball.");
+        updateCanvasCursor();
+      } else {
+        updateStatus("AI's turn...");
+        updateCanvasCursor();
+        setTimeout(aiTakeTurn, 900);
+      }
+    }
+  }
+
+  function endGame(winner, reason){
+    phase = 'game-over';
+    updateGroupUI();
+    endCard.className = 'endCard ' + (winner === 'player' ? 'win' : 'lose');
+    endTitle.textContent = winner === 'player' ? 'You win' : 'You lose';
+    endText.textContent = reason;
+    endModal.classList.add('show');
+    updateCanvasCursor();
+  }
+
+  // ---------------- rendering ----------------
+  function roundRect(ctx,x,y,w,h,r){
+    ctx.beginPath();
+    ctx.moveTo(x+r,y);
+    ctx.arcTo(x+w,y,x+w,y+h,r);
+    ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r);
+    ctx.arcTo(x,y,x+w,y,r);
+    ctx.closePath();
+  }
+
+  function drawTable(){
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0,0,W,H);
+    const railGrad = ctx.createLinearGradient(0,0,0,H);
+    railGrad.addColorStop(0, '#6b3c26');
+    railGrad.addColorStop(1, '#4a2818');
+    ctx.fillStyle = railGrad;
+    roundRect(ctx, 0, 0, W, H, 10);
+    ctx.fill();
+
+    const feltGrad = ctx.createRadialGradient(W/2,H/2,50, W/2,H/2, W/1.3);
+    feltGrad.addColorStop(0, '#147a54');
+    feltGrad.addColorStop(1, '#0a4530');
+    ctx.fillStyle = feltGrad;
+    roundRect(ctx, CUSHION-6, CUSHION-6, W-(CUSHION-6)*2, H-(CUSHION-6)*2, 4);
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+    ctx.lineWidth = 1;
+    for(let i=0;i<10;i++){
+      ctx.beginPath();
+      ctx.moveTo(CUSHION, CUSHION + i*(H-2*CUSHION)/10);
+      ctx.lineTo(W-CUSHION, CUSHION + i*(H-2*CUSHION)/10);
+      ctx.stroke();
+    }
+
+    for(const p of pockets){
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, POCKET_R, 0, Math.PI*2);
+      const pg = ctx.createRadialGradient(p.x,p.y,2,p.x,p.y,POCKET_R);
+      pg.addColorStop(0, '#000');
+      pg.addColorStop(1, '#1a1a1a');
+      ctx.fillStyle = pg;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(201,162,75,0.4)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    if(phase === 'ball-in-hand-player'){
+      ctx.save();
+      ctx.strokeStyle = 'rgba(242,234,217,0.5)';
+      ctx.setLineDash([3,4]);
+      roundRect(ctx, CUSHION+2, CUSHION+2, W-2*(CUSHION+2), H-2*(CUSHION+2), 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawBall(b){
+    if(b.potted) return;
+    ctx.save();
+    ctx.translate(b.x, b.y);
+
+    ctx.beginPath();
+    ctx.ellipse(1.5, b.r*0.7, b.r*0.9, b.r*0.35, 0, 0, Math.PI*2);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(0,0,b.r,0,Math.PI*2);
+
+    if(b.isCue){
+      ctx.fillStyle = '#f5f0e6';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.15)';
+      ctx.stroke();
+    } else {
+      const color = BALL_COLORS[b.id] || '#888';
+      if(STRIPED.has(b.id)){
+        ctx.fillStyle = '#f5f0e6';
+        ctx.fill();
+        ctx.save();
+        ctx.clip();
+        ctx.fillStyle = color;
+        ctx.fillRect(-b.r, -b.r*0.42, b.r*2, b.r*0.84);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = color;
+        ctx.fill();
+      }
+      ctx.beginPath();
+      ctx.arc(0,0,b.r*0.5,0,Math.PI*2);
+      ctx.fillStyle = '#f5f0e6';
+      ctx.fill();
+      ctx.fillStyle = '#1a1a1a';
+      ctx.font = 'bold ' + (b.r*0.6) + 'px JetBrains Mono, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(b.id, 0, 1);
+    }
+
+    const hl = ctx.createRadialGradient(-b.r*0.35,-b.r*0.35,1, -b.r*0.35,-b.r*0.35, b.r*1.1);
+    hl.addColorStop(0, 'rgba(255,255,255,0.55)');
+    hl.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.beginPath();
+    ctx.arc(0,0,b.r,0,Math.PI*2);
+    ctx.fillStyle = hl;
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawAim(){
+    if(!aiming || !dragCurrent || cueBall.potted) return;
+    const dx = dragStart.x - dragCurrent.x;
+    const dy = dragStart.y - dragCurrent.y;
+    const dragDist = Math.min(Math.sqrt(dx*dx+dy*dy), MAX_DRAG);
+    const angle = Math.atan2(dy, dx);
+
+    const aimLen = 400;
+    ctx.save();
+    ctx.setLineDash([6,6]);
+    ctx.strokeStyle = 'rgba(242,234,217,0.55)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(cueBall.x, cueBall.y);
+    ctx.lineTo(cueBall.x + Math.cos(angle)*aimLen, cueBall.y + Math.sin(angle)*aimLen);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    const stickGap = 14 + dragDist*0.5;
+    const stickLen = 150;
+    const sx = cueBall.x - Math.cos(angle)*stickGap;
+    const sy = cueBall.y - Math.sin(angle)*stickGap;
+    const ex = cueBall.x - Math.cos(angle)*(stickGap+stickLen);
+    const ey = cueBall.y - Math.sin(angle)*(stickGap+stickLen);
+    ctx.strokeStyle = '#c9a24b';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(ex, ey);
+    ctx.stroke();
+    ctx.restore();
+
+    powerFillEl.style.width = Math.round((dragDist/MAX_DRAG)*100) + '%';
+  }
+
+  function loop(){
+    step();
+    drawTable();
+    for(const b of balls) drawBall(b);
+    drawAim();
+    requestAnimationFrame(loop);
+  }
+
+  // ---------------- input ----------------
+  function getPos(e){
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = W / rect.width;
+    const scaleY = H / rect.height;
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return { x: (clientX - rect.left) * scaleX, y: (clientY - rect.top) * scaleY };
+  }
+
+  function validCuePlacement(x,y){
+    if(x - BALL_R < CUSHION || x + BALL_R > W - CUSHION) return false;
+    if(y - BALL_R < CUSHION || y + BALL_R > H - CUSHION) return false;
+    for(const b of balls){
+      if(b.isCue || b.potted) continue;
+      const dx = b.x-x, dy = b.y-y;
+      if(Math.sqrt(dx*dx+dy*dy) < BALL_R*2) return false;
+    }
+    return true;
+  }
+
+  function onDown(e){
+    const pos = getPos(e);
+    if(phase === 'ball-in-hand-player'){
+      if(validCuePlacement(pos.x, pos.y)){
+        cueBall.x = pos.x; cueBall.y = pos.y; cueBall.potted = false;
+        cueBall.vx = 0; cueBall.vy = 0;
+        phase = 'aiming';
+        currentPlayer = 'player';
+        updateStatus("Cue ball placed — drag back to shoot.");
+        updateCanvasCursor();
+      }
+      e.preventDefault();
+      return;
+    }
+    if(phase !== 'aiming' || currentPlayer !== 'player') return;
+    aiming = true;
+    dragStart = {x: cueBall.x, y: cueBall.y};
+    dragCurrent = pos;
+    e.preventDefault();
+  }
+  function onMove(e){
+    if(!aiming) return;
+    dragCurrent = getPos(e);
+    e.preventDefault();
+  }
+  function onUp(e){
+    if(!aiming) return;
+    aiming = false;
+    powerFillEl.style.width = '0%';
+    const dx = dragStart.x - dragCurrent.x;
+    const dy = dragStart.y - dragCurrent.y;
+    const dragDist = Math.min(Math.sqrt(dx*dx+dy*dy), MAX_DRAG);
+    if(dragDist < 6) return;
+    const angle = Math.atan2(dy, dx);
+    const power = (dragDist / MAX_DRAG) * 15;
+    fireCue(angle, power);
+  }
+
+  function fireCue(angle, power){
+    cueBall.vx = Math.cos(angle) * power;
+    cueBall.vy = Math.sin(angle) * power;
+    phase = 'shot';
+    firstContact = null;
+    pottedThisShot = [];
+    updateCanvasCursor();
+    updateStatus(currentPlayer === 'player' ? "Watch it roll..." : "AI shoots...");
+  }
+
+  canvas.addEventListener('mousedown', onDown);
+  window.addEventListener('mousemove', onMove);
+  window.addEventListener('mouseup', onUp);
+  canvas.addEventListener('touchstart', onDown, {passive:false});
+  canvas.addEventListener('touchmove', onMove, {passive:false});
+  canvas.addEventListener('touchend', onUp);
+
+  resetBtn.addEventListener('click', rack);
+  playAgainBtn.addEventListener('click', rack);
+
+  // ---------------- AI ----------------
+  function segPointDist(ax,ay,bx,by,px,py){
+    const abx = bx-ax, aby = by-ay;
+    const apx = px-ax, apy = py-ay;
+    const abLen2 = abx*abx + aby*aby;
+    let t = abLen2 > 0 ? (apx*abx + apy*aby) / abLen2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    const cx = ax + abx*t, cy = ay + aby*t;
+    return Math.hypot(px-cx, py-cy);
+  }
+
+  function pathClear(x1,y1,x2,y2, ignoreIds){
+    for(const b of balls){
+      if(b.potted || ignoreIds.includes(b.id)) continue;
+      const d = segPointDist(x1,y1,x2,y2,b.x,b.y);
+      if(d < BALL_R*1.9) return false;
+    }
+    return true;
+  }
+
+  function aiTakeTurn(){
+    if(phase === 'game-over') return;
+    phase = 'ai-thinking';
+    updateCanvasCursor();
+    updateStatus("AI is thinking...");
+    showBubble("AI is thinking...", null);
+
+    setTimeout(()=>{
+      hideBubble();
+      const shot = aiChooseShot();
+      if(!shot){
+        // no legal shot found — just nudge toward nearest ball
+        const target = balls.find(b => !b.isCue && !b.potted);
+        if(!target){ return; }
+        const angle = Math.atan2(target.y-cueBall.y, target.x-cueBall.x);
+        currentPlayer = 'ai';
+        fireCue(angle + (Math.random()-0.5)*0.3, 6);
+        return;
+      }
+      currentPlayer = 'ai';
+      fireCue(shot.angle, shot.power);
+    }, 850);
+  }
+
+  function aiChooseShot(){
+    let candidates = balls.filter(b => !b.isCue && !b.potted && b.id !== 8);
+    if(!tableOpen && aiGroup){
+      const ownRemaining = remainingOfGroup(aiGroup);
+      candidates = ownRemaining.length > 0 ? ownRemaining : balls.filter(b => b.id===8 && !b.potted);
+    } else if(!tableOpen && !aiGroup){
+      // shouldn't really happen, fallback to all
+    }
+    if(candidates.length === 0){
+      const eight = balls.find(b => b.id === 8 && !b.potted);
+      if(eight) candidates = [eight];
+    }
+    if(candidates.length === 0) return null;
+
+    let best = null;
+    for(const ball of candidates){
+      for(const pocket of pockets){
+        const dirBallPocket = { x: pocket.x - ball.x, y: pocket.y - ball.y };
+        const distBallPocket = Math.hypot(dirBallPocket.x, dirBallPocket.y);
+        if(distBallPocket < 1) continue;
+        const nBP = { x: dirBallPocket.x/distBallPocket, y: dirBallPocket.y/distBallPocket };
+        const ghost = { x: ball.x - nBP.x*(BALL_R*2), y: ball.y - nBP.y*(BALL_R*2) };
+
+        const dirCueGhost = { x: ghost.x - cueBall.x, y: ghost.y - cueBall.y };
+        const distCueGhost = Math.hypot(dirCueGhost.x, dirCueGhost.y);
+        if(distCueGhost < 1) continue;
+        const nCG = { x: dirCueGhost.x/distCueGhost, y: dirCueGhost.y/distCueGhost };
+
+        // cut angle: angle between cue->ghost direction and ball->pocket direction
+        const dot = nCG.x*nBP.x + nCG.y*nBP.y;
+        const cutAngle = Math.acos(Math.max(-1, Math.min(1, dot)));
+        if(cutAngle > Math.PI*0.47) continue; // too thin, skip
+
+        const clearToGhost = pathClear(cueBall.x, cueBall.y, ghost.x, ghost.y, ['cue', ball.id]);
+        const clearToPocket = pathClear(ball.x, ball.y, pocket.x, pocket.y, ['cue', ball.id]);
+        if(!clearToGhost || !clearToPocket) continue;
+
+        const score = -(cutAngle*2 + distCueGhost*0.01 + distBallPocket*0.01);
+        if(!best || score > best.score){
+          best = { angle: Math.atan2(dirCueGhost.y, dirCueGhost.x), score, distCueGhost, distBallPocket, ball };
+        }
+      }
+    }
+
+    if(!best) return null;
+
+    // slight imperfection so AI is beatable
+    const errorMag = (Math.random()-0.5) * 0.05;
+    const power = Math.min(15, 6 + (best.distCueGhost + best.distBallPocket) * 0.045 + Math.random()*1.5);
+    return { angle: best.angle + errorMag, power };
+  }
+
+  function aiPlaceBallInHand(){
+    // simple heuristic: try a handful of random spots, pick first valid, prefer center-ish
+    let placed = false;
+    const tries = [
+      {x: W*0.3, y: H/2},
+      {x: W*0.35, y: H*0.3},
+      {x: W*0.35, y: H*0.7},
+    ];
+    for(const t of tries){
+      if(validCuePlacement(t.x, t.y)){
+        cueBall.x = t.x; cueBall.y = t.y;
+        placed = true;
+        break;
+      }
+    }
+    if(!placed){
+      for(let i=0;i<200;i++){
+        const x = CUSHION + BALL_R + Math.random()*(W-2*(CUSHION+BALL_R));
+        const y = CUSHION + BALL_R + Math.random()*(H-2*(CUSHION+BALL_R));
+        if(validCuePlacement(x,y)){ cueBall.x=x; cueBall.y=y; placed = true; break; }
+      }
+    }
+    cueBall.potted = false;
+    cueBall.vx = 0; cueBall.vy = 0;
+    phase = 'aiming';
+    currentPlayer = 'ai';
+    updateCanvasCursor();
+    setTimeout(aiTakeTurn, 400);
+  }
+
+  rack();
+  loop();
+})();
+</script>
+</body>
+</html>

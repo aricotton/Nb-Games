@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pong — Nb Games</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+  :root{
+    --bg: #08090c;
+    --surface: #121319;
+    --surface-hover: #191b23;
+    --border: #24262f;
+    --border-hover: #3a4048;
+    --text: #eceef2;
+    --text-dim: #888c99;
+    --accent: #7fffb0;
+    --paddle-p: #5dcaa5;
+    --paddle-c: #e8724c;
+    --warn: #ffcf6b;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg);
+    font-family: 'Inter', sans-serif;
+    color: var(--text);
+    gap: 16px;
+    padding: 24px 20px;
+    box-sizing: border-box;
+    position: relative;
+  }
+
+  body::before{
+    content:"";
+    position:fixed; inset:0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+    background-size: 42px 42px;
+    mask-image: radial-gradient(ellipse 70% 55% at 50% 0%, black 20%, transparent 75%);
+    pointer-events:none;
+    z-index:0;
+  }
+
+  header{ text-align:center; position:relative; z-index:1; }
+  .kicker{
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.62rem;
+    letter-spacing:0.3em;
+    text-transform:uppercase;
+    color:var(--accent);
+    margin-bottom:6px;
+  }
+  h1 {
+    font-family: 'Anton', sans-serif;
+    font-weight: 400;
+    font-size: 2.6rem;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    font-style: italic;
+    transform: skewX(-6deg);
+    margin: 0;
+    color: var(--text);
+  }
+  #hud {
+    display: flex;
+    gap: 32px;
+    font-family:'JetBrains Mono', monospace;
+    font-size: 13px;
+    letter-spacing:0.05em;
+    text-transform:uppercase;
+    color: var(--text-dim);
+    position:relative; z-index:1;
+  }
+  #hud span { color: var(--accent); font-weight: 700; }
+  #board {
+    background: var(--surface);
+    border-radius: 12px;
+    border: 2px solid var(--border);
+    touch-action: none;
+    position:relative; z-index:1;
+  }
+  #msg {
+    min-height: 22px;
+    font-family:'JetBrains Mono', monospace;
+    font-size: 13px;
+    color: var(--warn);
+    text-align: center;
+    position:relative; z-index:1;
+  }
+  button {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-family:'JetBrains Mono', monospace;
+    font-size: 12px;
+    letter-spacing:0.05em;
+    text-transform:uppercase;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  button:hover { background: var(--surface-hover); border-color: var(--border-hover); }
+  #controls {
+    display: flex;
+    gap: 40px;
+    position:relative; z-index:1;
+  }
+  #controls button {
+    width: 64px;
+    height: 48px;
+    padding: 0;
+    font-size: 20px;
+  }
+  #difficulty {
+    position:relative; z-index:1;
+  }
+  #difficulty button {
+    padding: 6px 14px;
+    font-size: 11px;
+  }
+  #difficulty button.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--bg);
+    font-weight: 700;
+  }
+  .hint {
+    font-family:'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+    text-align: center;
+    max-width: 360px;
+    position:relative; z-index:1;
+  }
+  #backlink{
+    position:relative; z-index:1;
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.65rem;
+    letter-spacing:0.15em;
+    text-transform:uppercase;
+    color:var(--text-dim);
+    text-decoration:none;
+    border:1px solid var(--border);
+    padding:6px 12px;
+    border-radius:6px;
+    transition: color 0.15s, border-color 0.15s;
+  }
+  #backlink:hover{ color:var(--accent); border-color:var(--accent); }
+</style>
+</head>
+<body>
+  <a id="backlink" href="index.html">&larr; Nb Games</a>
+  <header>
+    <div class="kicker">Table Three</div>
+    <h1>Pong</h1>
+  </header>
+  <div id="hud">
+    <div>You: <span id="playerScore">0</span></div>
+    <div>CPU: <span id="cpuScore">0</span></div>
+    <div>Rally: <span id="rally">0</span></div>
+  </div>
+  <div id="difficulty" style="display:flex; gap:8px;">
+    <button id="diff-easy" data-level="easy">Easy</button>
+    <button id="diff-medium" data-level="medium">Medium</button>
+    <button id="diff-hard" data-level="hard">Hard</button>
+  </div>
+  <canvas id="board" width="360" height="480"></canvas>
+  <div id="msg">Move your mouse over the board, or use the buttons below</div>
+  <div id="controls">
+    <button id="pause" aria-label="pause">&#10074;&#10074;</button>
+  </div>
+  <button id="restart">Restart</button>
+  <div class="hint">Mouse/touch drag to move your paddle, or arrow keys. Esc to pause, R to restart. First to 7 wins.</div>
+
+<script>
+(function () {
+  var canvas = document.getElementById('board');
+  var ctx = canvas.getContext('2d');
+  var W = canvas.width, H = canvas.height;
+
+  var playerScoreEl = document.getElementById('playerScore');
+  var cpuScoreEl = document.getElementById('cpuScore');
+  var rallyEl = document.getElementById('rally');
+  var msgEl = document.getElementById('msg');
+  var rallyCount = 0;
+
+  var paddleW = 70, paddleH = 12, paddleSpeed = 7;
+  var ballR = 7;
+  var winScore = 7;
+
+  var player, cpu, ball, playerScore, cpuScore, running, gameOver, loopId;
+  var keys = { left: false, right: false };
+  var manuallyPaused = false;
+
+  var cpuLevels = {
+    easy: { speed: 3.2, error: 30 },
+    medium: { speed: 5.2, error: 12 },
+    hard: { speed: 7.2, error: 2 }
+  };
+  var cpuLevel = 'medium';
+  var cpuTargetOffset = 0;
+  var gameGen = 0;
+  var servePending = false;
+
+  function reset() {
+    clearInterval(loopId);
+    gameGen++;
+    player = { x: W / 2 - paddleW / 2, y: H - 30 };
+    cpu = { x: W / 2 - paddleW / 2, y: 18 };
+    playerScore = 0;
+    cpuScore = 0;
+    running = false;
+    gameOver = false;
+    manuallyPaused = false;
+    servePending = false;
+    resetBall(1);
+    rallyCount = 0;
+    rallyEl.textContent = rallyCount;
+    playerScoreEl.textContent = playerScore;
+    cpuScoreEl.textContent = cpuScore;
+    msgEl.textContent = 'Move your mouse over the board, or use the buttons below';
+    draw();
+  }
+
+  function resetBall(dirY) {
+    ball = {
+      x: W / 2,
+      y: H / 2,
+      vx: (Math.random() * 3 - 1.5),
+      vy: 4.2 * dirY,
+      speed: 4.2,
+      cooldown: 0
+    };
+    var level = cpuLevels[cpuLevel];
+    cpuTargetOffset = (Math.random() * 2 - 1) * level.error;
+  }
+
+  function draw() {
+    ctx.fillStyle = '#121319';
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.strokeStyle = '#24262f';
+    ctx.setLineDash([6, 8]);
+    ctx.beginPath();
+    ctx.moveTo(0, H / 2);
+    ctx.lineTo(W, H / 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = '#5dcaa5';
+    ctx.fillRect(player.x, player.y, paddleW, paddleH);
+
+    ctx.fillStyle = '#e8724c';
+    ctx.fillRect(cpu.x, cpu.y, paddleW, paddleH);
+
+    ctx.fillStyle = '#eceef2';
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, ballR, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+  function step() {
+    if (keys.left) player.x -= paddleSpeed;
+    if (keys.right) player.x += paddleSpeed;
+    player.x = clamp(player.x, 0, W - paddleW);
+
+    var cpuCenter = cpu.x + paddleW / 2;
+    var level = cpuLevels[cpuLevel];
+    var target = ball.x + cpuTargetOffset;
+    var cpuMax = level.speed;
+    if (cpuCenter < target - 6) cpu.x += cpuMax;
+    else if (cpuCenter > target + 6) cpu.x -= cpuMax;
+    cpu.x = clamp(cpu.x, 0, W - paddleW);
+
+    ball.x += ball.vx;
+    ball.y += ball.vy;
+
+    if (ball.cooldown > 0) ball.cooldown--;
+
+    if (ball.x - ballR < 0) { ball.x = ballR; ball.vx *= -1; }
+    if (ball.x + ballR > W) { ball.x = W - ballR; ball.vx *= -1; }
+
+    if (ball.cooldown === 0 && ball.vy < 0 && ball.y - ballR < cpu.y + paddleH &&
+        ball.y - ballR > cpu.y - 12 &&
+        ball.x > cpu.x && ball.x < cpu.x + paddleW) {
+      ball.y = cpu.y + paddleH + ballR;
+      bounce(cpu);
+      rallyCount++;
+      rallyEl.textContent = rallyCount;
+    }
+
+    if (ball.cooldown === 0 && ball.vy > 0 && ball.y + ballR > player.y &&
+        ball.y + ballR < player.y + 20 &&
+        ball.x > player.x && ball.x < player.x + paddleW) {
+      ball.y = player.y - ballR;
+      bounce(player);
+      rallyCount++;
+      rallyEl.textContent = rallyCount;
+    }
+
+    if (ball.y > H) {
+      cpuScore++;
+      cpuScoreEl.textContent = cpuScore;
+      rallyCount = 0;
+      rallyEl.textContent = rallyCount;
+      checkWin();
+      if (!gameOver) { resetBall(-1); pauseBriefly(); }
+    } else if (ball.y < 0) {
+      playerScore++;
+      playerScoreEl.textContent = playerScore;
+      rallyCount = 0;
+      rallyEl.textContent = rallyCount;
+      checkWin();
+      if (!gameOver) { resetBall(1); pauseBriefly(); }
+    }
+
+    draw();
+  }
+
+  function bounce(paddle) {
+    var hitPos = (ball.x - (paddle.x + paddleW / 2)) / (paddleW / 2);
+    ball.speed = Math.min(ball.speed + 0.25, 6.5);
+    ball.vx = hitPos * ball.speed;
+    var dirY = ball.vy > 0 ? -1 : 1;
+    ball.vy = dirY * Math.sqrt(Math.max(ball.speed * ball.speed - ball.vx * ball.vx, 2));
+    ball.cooldown = 10;
+    if (paddle === player) {
+      var level = cpuLevels[cpuLevel];
+      cpuTargetOffset = (Math.random() * 2 - 1) * level.error;
+    }
+  }
+
+  function pauseBriefly() {
+    running = false;
+    servePending = true;
+    clearInterval(loopId);
+    draw();
+    var genAtPause = gameGen;
+    setTimeout(function () {
+      if (genAtPause !== gameGen) return;
+      servePending = false;
+      start();
+    }, 700);
+  }
+
+  function checkWin() {
+    if (playerScore >= winScore || cpuScore >= winScore) {
+      gameOver = true;
+      running = false;
+      clearInterval(loopId);
+      msgEl.textContent = playerScore > cpuScore ? 'You win! 🎉 Restart to play again' : 'CPU wins — restart to try again';
+    }
+  }
+
+  function start() {
+    if (gameOver) return;
+    if (manuallyPaused) return;
+    if (servePending) return;
+    if (running) return;
+    running = true;
+    msgEl.textContent = '';
+    loopId = setInterval(step, 16);
+  }
+
+  function togglePause() {
+    if (gameOver) return;
+    if (running) {
+      running = false;
+      manuallyPaused = true;
+      clearInterval(loopId);
+      msgEl.textContent = 'Paused — click pause or press ESC to resume';
+    } else {
+      manuallyPaused = false;
+      start();
+    }
+  }
+
+  canvas.addEventListener('mousemove', function (e) {
+    if (manuallyPaused) return;
+    var rect = canvas.getBoundingClientRect();
+    var scaleX = W / rect.width;
+    var x = (e.clientX - rect.left) * scaleX;
+    player.x = clamp(x - paddleW / 2, 0, W - paddleW);
+    start();
+    if (!running) draw();
+  });
+
+  canvas.addEventListener('touchmove', function (e) {
+    if (manuallyPaused) return;
+    var rect = canvas.getBoundingClientRect();
+    var scaleX = W / rect.width;
+    var x = (e.touches[0].clientX - rect.left) * scaleX;
+    player.x = clamp(x - paddleW / 2, 0, W - paddleW);
+    start();
+    if (!running) draw();
+  }, { passive: true });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { keys.left = true; start(); }
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { keys.right = true; start(); }
+    if (e.key === 'Escape' || e.key === 'Esc') togglePause();
+    if (e.key === 'r' || e.key === 'R') reset();
+  });
+  document.addEventListener('keyup', function (e) {
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = false;
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = false;
+  });
+
+  document.getElementById('pause').onclick = togglePause;
+  document.getElementById('restart').onclick = reset;
+
+  var diffButtons = document.querySelectorAll('#difficulty button');
+  diffButtons.forEach(function (btn) {
+    btn.onclick = function () {
+      cpuLevel = btn.getAttribute('data-level');
+      diffButtons.forEach(function (b) { b.classList.remove('active'); });
+      btn.classList.add('active');
+    };
+  });
+  document.getElementById('diff-medium').classList.add('active');
+
+  reset();
+})();
+</script>
+</body>
+</html>

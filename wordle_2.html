@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wordle — Nb Games</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+  :root{
+    --ink: #1c1a17;
+    --paper: #f2ede2;
+    --paper-dim: #e6dfd0;
+    --rule: #33353f;
+    --absent: #2a2c35;
+    --present: #d4a53d;
+    --correct: #5fcf8e;
+    --correct-2: #5f8163;
+    --accent: #7fffb0;
+    --bg: #08090c;
+    --surface: #121319;
+    --surface-hover: #191b23;
+    --tile-bg: #16171f;
+    --border: #24262f;
+    --border-hover: #3a3d4d;
+    --text-dim: #888c99;
+    --text-light: #eceef2;
+    --shadow: rgba(0,0,0,0.5);
+  }
+
+  *{ box-sizing:border-box; }
+
+  html,body{
+    margin:0; padding:0; min-height:100%;
+    background:var(--bg);
+    color:var(--paper);
+    font-family:'Inter', sans-serif;
+  }
+
+  body{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    min-height:100vh;
+    padding:24px 14px 14px;
+  }
+
+  /* subtle grid texture, matches the hub */
+  .grain{
+    position:fixed; inset:0; pointer-events:none;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+    background-size: 42px 42px;
+    mask-image: radial-gradient(ellipse 70% 55% at 50% 0%, black 20%, transparent 75%);
+  }
+
+  header{
+    text-align:center;
+    margin-bottom:18px;
+    position:relative;
+  }
+
+  #backlink{
+    position:relative; z-index:1;
+    display:inline-block;
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.65rem;
+    letter-spacing:0.15em;
+    text-transform:uppercase;
+    color:var(--text-dim);
+    text-decoration:none;
+    border:1px solid var(--border);
+    padding:6px 12px;
+    border-radius:6px;
+    margin-bottom:14px;
+    transition: color 0.15s, border-color 0.15s;
+  }
+  #backlink:hover{ color:var(--accent); border-color:var(--border-hover); }
+
+  .masthead{
+    font-family:'Anton', sans-serif;
+    font-weight:400;
+    font-size:clamp(2.2rem, 8vw, 3.1rem);
+    letter-spacing:0.02em;
+    text-transform:uppercase;
+    font-style:italic;
+    transform:skewX(-6deg);
+    color:var(--paper);
+    line-height:0.95;
+    position:relative;
+    display:inline-block;
+  }
+
+  .kicker{
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.65rem;
+    letter-spacing:0.3em;
+    text-transform:uppercase;
+    color:var(--text-dim);
+    margin-top:10px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:10px;
+  }
+  .kicker::before, .kicker::after{
+    content:"";
+    width:28px; height:1px;
+    background:var(--border);
+  }
+
+  #timer{
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.9rem;
+    letter-spacing:0.1em;
+    color:var(--paper);
+    background:var(--surface);
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    padding:5px 12px;
+    margin-top:14px;
+    border:1px solid var(--border);
+    border-radius:6px;
+  }
+  #timer .dot{
+    width:7px; height:7px;
+    border-radius:50%;
+    background:var(--correct);
+  }
+  #timer.stopped .dot{
+    background:var(--accent-2, #d4634f);
+  }
+
+  #board{
+    display:grid;
+    grid-template-rows:repeat(6, 1fr);
+    gap:7px;
+    margin: 6px 0 22px;
+  }
+  .row{
+    display:grid;
+    grid-template-columns:repeat(5, 1fr);
+    gap:7px;
+  }
+  .tile{
+    width:56px; height:56px;
+    display:flex; align-items:center; justify-content:center;
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:700;
+    font-size:1.7rem;
+    color:var(--text-light);
+    background:var(--tile-bg);
+    border:2px solid var(--border);
+    border-radius:6px;
+    text-transform:uppercase;
+    user-select:none;
+    transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+  }
+  .tile.filled{
+    border-color:var(--border-hover);
+    animation: pop 0.10s ease;
+  }
+  @keyframes pop{
+    0%{ transform:scale(0.9); }
+    100%{ transform:scale(1); }
+  }
+  .tile.flip{
+    animation: flip 0.55s ease forwards;
+  }
+  @keyframes flip{
+    0%{ transform:rotateX(0deg); }
+    45%{ transform:rotateX(90deg); }
+    55%{ transform:rotateX(90deg); }
+    100%{ transform:rotateX(0deg); }
+  }
+  .tile.correct{ background:var(--correct); border-color:var(--correct); color:var(--paper); }
+  .tile.present{ background:var(--present); border-color:var(--present); color:var(--paper); }
+  .tile.absent{ background:var(--absent); border-color:var(--absent); color:var(--paper-dim); }
+
+  .tile.shake{ animation: shake 0.4s ease; }
+  @keyframes shake{
+    10%, 90% { transform: translateX(-1px); }
+    20%, 80% { transform: translateX(2px); }
+    30%, 50%, 70% { transform: translateX(-4px); }
+    40%, 60% { transform: translateX(4px); }
+  }
+
+  #message{
+    min-height:22px;
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.75rem;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    color:var(--bg);
+    background:var(--accent);
+    border-radius:4px;
+    padding: 4px 12px;
+    margin-bottom:12px;
+    opacity:0;
+    transform:translateY(-4px);
+    transition: opacity 0.15s ease, transform 0.15s ease;
+  }
+  #message.show{ opacity:1; transform:translateY(0); }
+
+  #keyboard{
+    width:100%;
+    max-width:480px;
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+    margin-top:auto;
+    padding-top:10px;
+  }
+  .krow{
+    display:flex;
+    justify-content:center;
+    gap:5px;
+  }
+  .key{
+    flex:1;
+    max-width:40px;
+    height:50px;
+    display:flex; align-items:center; justify-content:center;
+    background:var(--surface);
+    color:var(--text-light);
+    border:1px solid var(--border);
+    border-radius:5px;
+    font-family:'JetBrains Mono', monospace;
+    font-weight:700;
+    font-size:0.78rem;
+    text-transform:uppercase;
+    cursor:pointer;
+    transition: background 0.1s ease, transform 0.05s ease, border-color 0.1s ease;
+  }
+  .key:hover{ background:var(--surface-hover, #191b23); border-color:var(--border-hover); }
+  .key:active{ transform:translateY(1px); }
+  .key.wide{ max-width:64px; font-size:0.62rem; letter-spacing:0.05em; }
+  .key.correct{ background:var(--correct); color:var(--bg); border-color:var(--correct); }
+  .key.present{ background:var(--present); color:var(--bg); border-color:var(--present); }
+  .key.absent{ background:var(--absent); color:var(--paper-dim); opacity:0.8; border-color:var(--absent); }
+
+  #footer-row{
+    display:flex; gap:14px; align-items:center; margin-top:16px;
+  }
+  .stamp-btn{
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.65rem;
+    letter-spacing:0.15em;
+    text-transform:uppercase;
+    background:var(--surface);
+    color:var(--accent);
+    border:1px solid var(--border);
+    border-radius:6px;
+    padding:7px 14px;
+    cursor:pointer;
+    transition: color 0.15s, border-color 0.15s, background 0.15s;
+  }
+  .stamp-btn:hover{ background:var(--accent); color:var(--bg); border-color:var(--accent); }
+
+  #answerReveal{
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.68rem;
+    color:var(--text-dim);
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+  }
+
+  @media (max-width: 380px){
+    .tile{ width:48px; height:48px; font-size:1.4rem; }
+    .key{ height:44px; }
+  }
+</style>
+</head>
+<body>
+<div class="grain"></div>
+
+<a id="backlink" href="index.html">&larr; Nb Games</a>
+<header>
+  <div class="kicker">Table Two</div>
+  <div class="masthead">Wordle</div>
+  <div class="kicker">Guess the word</div>
+  <div id="timer"><span class="dot"></span><span id="timerText">0:00</span></div>
+</header>
+
+<div id="message"></div>
+<div id="board"></div>
+<div id="keyboard"></div>
+<div id="footer-row">
+  <button class="stamp-btn" id="newGameBtn">New Word</button>
+  <span id="answerReveal"></span>
+</div>
+
+<script>
+(function(){
+  const ANSWERS = ["ABOUT","ALIVE","ANGRY","APPLE","BAKER","BEACH","BLADE","BLAME","BLEND","BLIND",
+  "BLOOM","BOARD","BRAVE","BREAD","BRICK","BRING","BROOK","BROWN","BRUSH","BUILD",
+  "BUNCH","CABIN","CANDY","CHAIR","CHALK","CHARM","CHASE","CHEST","CHILD","CHORD",
+  "CIVIL","CLAIM","CLASS","CLEAN","CLIFF","CLIMB","CLOCK","CLOSE","CLOUD","COACH",
+  "COAST","COLOR","COUCH","COUNT","COVER","CRAFT","CRANE","CRASH","CRAZY","CREAM",
+  "CROWN","CURVE","DAILY","DANCE","DELTA","DEPTH","DIARY","DOUBT","DRAFT","DRAMA",
+  "DREAM","DRESS","DRIFT","DRINK","EARTH","EIGHT","ELDER","EMPTY","ENJOY","ENTER",
+  "EQUAL","EVENT","EXACT","FAITH","FEAST","FENCE","FIELD","FIFTH","FIGHT","FINAL",
+  "FIRST","FLAME","FLASH","FLOAT","FLOOR","FOCUS","FORCE","FOUND","FRAME","FRESH",
+  "FROST","FRUIT","GHOST","GIANT","GLASS","GLOBE","GLORY","GRACE","GRADE","GRAIN",
+  "GRAND","GRANT","GRAPE","GRAPH","GRASP","GRASS","GREAT","GREEN","GRIEF","GROVE",
+  "GUARD","GUESS","GUEST","GUIDE","HABIT","HAPPY","HARSH","HEART","HEAVY","HONEY",
+  "HONOR","HORSE","HOTEL","HOUSE","HUMAN","HUMOR","IMAGE","INDEX","INNER","INPUT",
+  "ISSUE","IVORY","JOINT","JUDGE","JUICE","KNEEL","KNIFE","KNOCK","LABEL","LARGE",
+  "LAUGH","LEARN","LEMON","LEVEL","LIGHT","LIMIT","LOGIC","LOOSE","LUCKY","LUNCH",
+  "MAGIC","MAPLE","MARCH","MATCH","MAYOR","MEDAL","MERCY","METAL","MIGHT","MINOR",
+  "MODEL","MONEY","MONTH","MORAL","MOTOR","MOUNT","MOUSE","MOUTH","MUSIC","NIGHT",
+  "NOBLE","NOISE","NORTH","NOVEL","NURSE","OCEAN","OFFER","OLIVE","ORDER","OTHER",
+  "OUGHT","OUTER","PAINT","PANEL","PAPER","PARTY","PATCH","PEACE","PHASE","PHONE",
+  "PHOTO","PIANO","PIECE","PILOT","PITCH","PIXEL","PLACE","PLAIN","PLANE","PLANT",
+  "PLATE","POINT","POUND","PRIDE","PRIME","PRINT","PRIOR","PRIZE","PROOF","PROUD",
+  "PROVE","QUEEN","QUERY","QUEST","QUICK","QUIET","QUOTE","RADIO","RAISE","RANGE",
+  "RAPID","REACH","READY","REALM","REBEL","REPLY","RIDGE","RIGHT","RIVER","ROBOT",
+  "ROUGH","ROUND","ROUTE","ROYAL","RURAL","SALAD","SAUCE","SCALE","SCENE","SCOPE",
+  "SCORE","SENSE","SERVE","SEVEN","SHADE","SHAPE","SHARE","SHARP","SHEET","SHELF",
+  "SHELL","SHIFT","SHINE","SHIRT","SHOCK","SHORE","SHORT","SIGHT","SILLY","SIMPLE",
+  "SINCE","SIXTH","SKILL","SLEEP","SLICE","SLIDE","SMALL","SMART","SMILE","SMOKE",
+  "SNAKE","SOLID","SOUND","SOUTH","SPACE","SPARE","SPARK","SPEAK","SPEED","SPEND",
+  "SPICE","SPLIT","SPORT","STAFF","STAGE","STAIR","STAKE","STALL","STAMP","STAND",
+  "START","STATE","STEAM","STEEL","STEEP","STICK","STILL","STOCK","STONE","STORE",
+  "STORM","STORY","STOVE","STUDY","STUFF","STYLE","SUGAR","SUPER","SWEET","SWIFT",
+  "SWING","TABLE","TASTE","TEACH","THANK","THEME","THICK","THIEF","THING","THINK",
+  "THIRD","THREW","THROW","TIGER","TIGHT","TITLE","TODAY","TOKEN","TOPIC","TOTAL",
+  "TOUCH","TOUGH","TOWER","TRACE","TRACK","TRADE","TRAIL","TRAIN","TREAT","TREND",
+  "TRIAL","TRIBE","TRICK","TRUCK","TRULY","TRUNK","TRUST","TRUTH","TWICE","UNCLE",
+  "UNDUE","UNION","UNITY","UNTIL","URBAN","USAGE","USUAL","VALID","VALUE","VAPOR",
+  "VAULT","VERSE","VIDEO","VIRUS","VISIT","VITAL","VOICE","WASTE","WATCH","WATER",
+  "WEIGH","WHEAT","WHEEL","WHITE","WHOLE","WOMAN","WORLD","WORRY","WORSE","WORTH",
+  "WOUND","WRITE","WRONG","YIELD","YOUNG","YOUTH"];
+
+  const WORD_LEN = 5;
+  const MAX_TRIES = 6;
+
+  let answer = "";
+  let currentRow = 0;
+  let currentGuess = "";
+  let gameOver = false;
+  const rows = [];
+  const keyStates = {};
+
+  const boardEl = document.getElementById('board');
+  const keyboardEl = document.getElementById('keyboard');
+  const messageEl = document.getElementById('message');
+  const answerRevealEl = document.getElementById('answerReveal');
+  const timerEl = document.getElementById('timer');
+  const timerTextEl = document.getElementById('timerText');
+
+  let timerInterval = null;
+  let startTime = null;
+  let elapsedMs = 0;
+
+  function formatTime(ms){
+    const totalSec = Math.floor(ms / 1000);
+    const min = Math.floor(totalSec / 60);
+    const sec = totalSec % 60;
+    return min + ":" + String(sec).padStart(2,'0');
+  }
+
+  function startTimer(){
+    stopTimer();
+    startTime = Date.now();
+    elapsedMs = 0;
+    timerEl.classList.remove('stopped');
+    timerTextEl.textContent = "0:00";
+    timerInterval = setInterval(()=>{
+      elapsedMs = Date.now() - startTime;
+      timerTextEl.textContent = formatTime(elapsedMs);
+    }, 250);
+  }
+
+  function stopTimer(){
+    if(timerInterval){
+      clearInterval(timerInterval);
+      timerInterval = null;
+    }
+    timerEl.classList.add('stopped');
+  }
+
+  function pickAnswer(){
+    return ANSWERS[Math.floor(Math.random()*ANSWERS.length)];
+  }
+
+  function buildBoard(){
+    boardEl.innerHTML = "";
+    rows.length = 0;
+    for(let r=0;r<MAX_TRIES;r++){
+      const rowEl = document.createElement('div');
+      rowEl.className = 'row';
+      const tiles = [];
+      for(let c=0;c<WORD_LEN;c++){
+        const tile = document.createElement('div');
+        tile.className = 'tile';
+        rowEl.appendChild(tile);
+        tiles.push(tile);
+      }
+      boardEl.appendChild(rowEl);
+      rows.push(tiles);
+    }
+  }
+
+  const KB_ROWS = [
+    "QWERTYUIOP".split(""),
+    "ASDFGHJKL".split(""),
+    ["ENTER",..."ZXCVBNM".split(""),"⌫"]
+  ];
+
+  function buildKeyboard(){
+    keyboardEl.innerHTML = "";
+    KB_ROWS.forEach(rowKeys=>{
+      const krow = document.createElement('div');
+      krow.className = 'krow';
+      rowKeys.forEach(k=>{
+        const btn = document.createElement('button');
+        btn.className = 'key' + (k.length>1 ? ' wide':'');
+        btn.textContent = k;
+        btn.dataset.key = k;
+        btn.addEventListener('click', ()=> handleKey(k));
+        krow.appendChild(btn);
+      });
+      keyboardEl.appendChild(krow);
+    });
+  }
+
+  function showMessage(text, timeout){
+    messageEl.textContent = text;
+    messageEl.classList.add('show');
+    if(timeout){
+      setTimeout(()=> messageEl.classList.remove('show'), timeout);
+    }
+  }
+
+  function shakeRow(r){
+    rows[r].forEach(t=> t.classList.add('shake'));
+    setTimeout(()=> rows[r].forEach(t=> t.classList.remove('shake')), 400);
+  }
+
+  function handleKey(k){
+    if(gameOver) return;
+    if(k === "ENTER"){
+      submitGuess();
+    } else if(k === "⌫"){
+      currentGuess = currentGuess.slice(0,-1);
+      renderCurrentRow();
+    } else if(/^[A-Z]$/.test(k) && currentGuess.length < WORD_LEN){
+      currentGuess += k;
+      renderCurrentRow();
+    }
+  }
+
+  function renderCurrentRow(){
+    const tiles = rows[currentRow];
+    for(let i=0;i<WORD_LEN;i++){
+      const letter = currentGuess[i] || "";
+      tiles[i].textContent = letter;
+      tiles[i].classList.toggle('filled', !!letter);
+    }
+  }
+
+  function submitGuess(){
+    if(currentGuess.length < WORD_LEN){
+      showMessage("Not enough letters", 900);
+      shakeRow(currentRow);
+      return;
+    }
+    const guess = currentGuess;
+    const tiles = rows[currentRow];
+    const result = scoreGuess(guess, answer);
+
+    result.forEach((state, i)=>{
+      setTimeout(()=>{
+        tiles[i].classList.add('flip');
+        setTimeout(()=>{
+          tiles[i].classList.add(state);
+          updateKeyState(guess[i], state);
+        }, 270);
+      }, i * 140);
+    });
+
+    const totalDelay = WORD_LEN * 140 + 400;
+
+    setTimeout(()=>{
+      if(guess === answer){
+        showMessage(WIN_MESSAGES[currentRow] || "Splendid!", null);
+        gameOver = true;
+        stopTimer();
+      } else if(currentRow === MAX_TRIES - 1){
+        showMessage("The word was " + answer, null);
+        answerRevealEl.textContent = "";
+        gameOver = true;
+        stopTimer();
+      } else {
+        currentRow++;
+        currentGuess = "";
+      }
+    }, totalDelay);
+  }
+
+  const WIN_MESSAGES = ["Genius!", "Magnificent!", "Impressive!", "Splendid!", "Nice one!", "Phew!"];
+
+  function scoreGuess(guess, answer){
+    const result = new Array(WORD_LEN).fill('absent');
+    const answerLetters = answer.split("");
+    const used = new Array(WORD_LEN).fill(false);
+
+    for(let i=0;i<WORD_LEN;i++){
+      if(guess[i] === answer[i]){
+        result[i] = 'correct';
+        used[i] = true;
+        answerLetters[i] = null;
+      }
+    }
+    for(let i=0;i<WORD_LEN;i++){
+      if(result[i] === 'correct') continue;
+      const idx = answerLetters.indexOf(guess[i]);
+      if(idx !== -1){
+        result[i] = 'present';
+        answerLetters[idx] = null;
+      }
+    }
+    return result;
+  }
+
+  function updateKeyState(letter, state){
+    const rank = { absent:0, present:1, correct:2 };
+    if(!keyStates[letter] || rank[state] > rank[keyStates[letter]]){
+      keyStates[letter] = state;
+      const btn = keyboardEl.querySelector(`[data-key="${letter}"]`);
+      if(btn){
+        btn.classList.remove('absent','present','correct');
+        btn.classList.add(state);
+      }
+    }
+  }
+
+  function resetGame(){
+    answer = pickAnswer();
+    currentRow = 0;
+    currentGuess = "";
+    gameOver = false;
+    for(const k in keyStates) delete keyStates[k];
+    answerRevealEl.textContent = "";
+    messageEl.classList.remove('show');
+    buildBoard();
+    buildKeyboard();
+    startTimer();
+  }
+
+  document.getElementById('newGameBtn').addEventListener('click', resetGame);
+
+  window.addEventListener('keydown', (e)=>{
+    if(e.metaKey || e.ctrlKey || e.altKey) return;
+    let k = e.key.toUpperCase();
+    if(k === "BACKSPACE") k = "⌫";
+    if(k === "ENTER" || k === "⌫" || /^[A-Z]$/.test(k)){
+      e.preventDefault();
+      handleKey(k);
+    }
+  });
+
+  resetGame();
+})();
+</script>
+</body>
+</html>
